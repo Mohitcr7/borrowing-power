@@ -1,11 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { type Comparison, compareLenders } from '../calculator/calculator.js';
-import { type ClientInputs, findInputWarnings, type InputWarning } from '../calculator/client-inputs.js';
+import { type Calculation, compareLenders } from '../calculator/calculator.js';
+import { type ClientInputs, findInputWarnings } from '../calculator/client-inputs.js';
 import { LendersService } from '../lenders/lenders.service.js';
-
-export interface Calculation extends Comparison {
-  warnings: InputWarning[];
-}
 
 /** Runs the calculator against the lenders currently in the database. */
 @Injectable()

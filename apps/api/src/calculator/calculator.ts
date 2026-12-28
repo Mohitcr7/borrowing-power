@@ -1,5 +1,5 @@
 import { Decimal } from 'decimal.js';
-import type { ClientInputs } from './client-inputs.js';
+import type { ClientInputs, InputWarning } from './client-inputs.js';
 
 /**
  * Decimal arithmetic, not floats. The maximum is rounded DOWN to $1,000, and in
@@ -47,6 +47,11 @@ export interface Comparison {
   results: LenderResult[];
   /** Every lender that shares the highest amount. Empty when nobody will lend. */
   topLenderIds: string[];
+}
+
+/** A comparison, plus anything about the inputs worth a second look. */
+export interface Calculation extends Comparison {
+  warnings: InputWarning[];
 }
 
 /**
