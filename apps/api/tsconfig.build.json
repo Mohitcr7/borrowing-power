@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "rootDir": "src", "sourceMap": true, "incremental": false },
+  "include": ["src"],
+  "exclude": ["**/*.spec.ts"]
+}
