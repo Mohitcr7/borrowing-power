@@ -8,6 +8,8 @@ import type {
   SavedScenario,
 } from 'api/contracts';
 
+const WAKE_RETRY_MS = 3000;
+const WAKE_ATTEMPTS = 30;
 const UNREACHABLE = "Can't reach the server. Check your connection and try again.";
 
 /** A request that failed, with a message fit to show and any per-field messages. */
@@ -29,23 +31,32 @@ interface Options {
 }
 
 async function call<T>(path: string, { method = 'GET', body, signal, adminToken }: Options = {}): Promise<T> {
+  const request: RequestInit = {
+    method,
+    signal,
+    headers: {
+      ...(body !== undefined && { 'content-type': 'application/json' }),
+      ...(adminToken !== undefined && { 'x-admin-token': adminToken }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  };
   let response: Response;
-  try {
-    response = await fetch(`/api${path}`, {
-      method,
-      signal,
-      headers: {
-        ...(body !== undefined && { 'content-type': 'application/json' }),
-        ...(adminToken !== undefined && { 'x-admin-token': adminToken }),
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  } catch (error) {
-    if (signal?.aborted) throw error;
-    throw new ApiError(UNREACHABLE, 0);
+  let data;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      response = await fetch(`/api${path}`, request);
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      throw new ApiError(UNREACHABLE, 0);
+    }
+    if (response.status === 204) return undefined as T;
+    data = await response.json().catch(() => null);
+    // The API always answers in JSON. Anything else came from the host while it wakes the
+    // API, so the request was never handled and it is safe to send again.
+    const isWaking = data === null && [200, 502, 503].includes(response.status);
+    if (!isWaking || attempt === WAKE_ATTEMPTS) break;
+    await new Promise((resolve) => setTimeout(resolve, WAKE_RETRY_MS));
   }
-  if (response.status === 204) return undefined as T;
-  const data = await response.json().catch(() => null);
   if (response.ok && data) return data as T;
   // Below 500 the API wrote the message for people. It does for 503 too.
   const isReadable = response.status < 500 || response.status === 503;
