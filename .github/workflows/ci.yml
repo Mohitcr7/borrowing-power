@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: borrowing_power_test
+        ports: ['5433:5432']
+        options: >-
+          --health-cmd "pg_isready -U app" --health-interval 2s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm test:e2e
+      - run: pnpm build
+
+  # Builds the production image and starts it on an empty database, migrations included.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose --profile image up --build --detach
+      - name: Check a calculation from the running container
+        run: |
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors localhost:4000/api/health
+          curl -fsS localhost:4000/api/calculations -H 'content-type: application/json' \
+            -d @apps/api/test/case-2.json | grep '"maxBorrowing":926000'
+      - if: failure()
+        run: docker compose --profile image logs api
+
+  deploy:
+    if: github.event_name == 'push'
+    needs: [test, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: production
+    env:
+      RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      API_URL: ${{ vars.API_URL }}
+      WEB_URL: ${{ vars.WEB_URL }}
+    steps:
+      - if: env.RENDER_DEPLOY_HOOK_URL == '' || env.VERCEL_TOKEN == ''
+        run: echo "::notice::Nothing was deployed. The README lists the secrets a deploy needs."
+
+      - uses: actions/checkout@v7
+
+      # The API goes first, so a new web app never calls an old API.
+      - name: Deploy the API to Render and wait until it is live
+        if: env.RENDER_DEPLOY_HOOK_URL != ''
+        run: |
+          # Render builds the newest commit on main, which may be newer than this run's.
+          commit=$(git ls-remote origin refs/heads/main | cut -f1)
+          curl -fsS -o /dev/null -X POST "$RENDER_DEPLOY_HOOK_URL"
+          for _ in $(seq 90); do
+            curl -s --max-time 10 "$API_URL/api/health" | grep -q "$commit" && exit 0
+            sleep 10
+          done
+          echo "::error::$commit is not live after 15 minutes. Check the deploy log on Render."
+          exit 1
+
+      - name: Deploy the web app to Vercel
+        if: env.VERCEL_TOKEN != ''
+        run: |
+          npx --yes vercel@69 deploy --prod --yes --token "$VERCEL_TOKEN"
+          curl -fsS --retry 5 --retry-delay 3 --retry-all-errors "$WEB_URL/api/health"

@@ -1,0 +1,19 @@
+# Creates the API on Render: dashboard, New, Blueprint, then choose this repository.
+services:
+  - type: web
+    name: borrowing-power-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: 'off' # GitHub Actions starts each deploy, once the checks pass.
+    envVars:
+      # Render asks for these once and keeps them. They are never in the repository.
+      - key: DATABASE_URL
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ADMIN_TOKEN
+        sync: false
