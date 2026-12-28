@@ -1,0 +1,90 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: var(--font-public-sans), system-ui, sans-serif;
+
+  --color-page: #f3f5f4;
+  --color-surface: #ffffff;
+  --color-line: #dce2df;
+  --color-ink: #13231d;
+  --color-muted: #55655e;
+  --color-brand: #0c5c45;
+  --color-brand-dark: #08412f;
+  --color-brand-tint: #e6f2ec;
+  --color-danger: #b3261e;
+  --color-danger-tint: #fdeeec;
+  --color-caution: #7a4b00;
+  --color-caution-tint: #fdf3dc;
+
+  /* The two limits. Checked for colour-blind separation and contrast on white. */
+  --color-servicing: #2f6fb5;
+  --color-dti: #c8641c;
+
+  --animate-appear: appear 200ms 4s both;
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    @apply bg-page text-ink font-sans antialiased;
+  }
+
+  /* Amounts line up in columns, and don't jump about while they change. */
+  table,
+  input,
+  .amount {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    @apply outline-brand outline-2 outline-offset-2;
+  }
+}
+
+@layer components {
+  .button-primary,
+  .button-quiet {
+    @apply inline-flex min-h-10 cursor-pointer items-center justify-center rounded-md px-3.5 text-sm font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .button-primary {
+    @apply bg-brand hover:bg-brand-dark text-white;
+  }
+
+  .button-quiet {
+    @apply border-line bg-surface hover:border-muted border;
+  }
+
+  .text-field {
+    @apply border-line bg-surface min-h-10 w-full rounded-md border px-3 text-base sm:text-sm;
+  }
+
+  .text-field[aria-invalid='true'] {
+    @apply border-danger;
+  }
+
+  .panel {
+    @apply border-line bg-surface rounded-xl border;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm;
+  }
+
+  body {
+    background: white;
+    print-color-adjust: exact;
+  }
+}
