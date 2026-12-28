@@ -1,0 +1,71 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// One lender's policy. Percentages are stored as written: 6.09 means 6.09%.
+model Lender {
+  id                      String   @id @default(uuid()) @db.Uuid
+  name                    String   @unique
+  interestRatePct         Decimal  @db.Decimal(5, 3)
+  bufferPct               Decimal  @db.Decimal(5, 3)
+  rentalSharePct          Decimal  @db.Decimal(5, 2)
+  cardCommitmentPct       Decimal  @db.Decimal(5, 2)
+  minExpensesSingle       Decimal  @db.Decimal(12, 2)
+  minExpensesCouple       Decimal  @db.Decimal(12, 2)
+  minExpensesPerDependant Decimal  @db.Decimal(12, 2)
+  maxDti                  Decimal  @db.Decimal(5, 2)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+}
+
+enum ApplicantType {
+  single
+  couple
+}
+
+/// A client's inputs, and the comparison as it stood when they were saved.
+model Scenario {
+  id                    String        @id @default(uuid()) @db.Uuid
+  name                  String
+  applicantType         ApplicantType
+  dependants            Int
+  netMonthlyIncome      Decimal       @db.Decimal(12, 2)
+  grossAnnualIncome     Decimal       @db.Decimal(12, 2)
+  monthlyRentalIncome   Decimal       @db.Decimal(12, 2)
+  monthlyLivingExpenses Decimal       @db.Decimal(12, 2)
+  monthlyLoanRepayments Decimal       @db.Decimal(12, 2)
+  loanBalances          Decimal       @db.Decimal(12, 2)
+  creditCardLimits      Decimal       @db.Decimal(12, 2)
+  loanTermYears         Int
+  /// Snapshot, never recalculated, so a later rule change can be shown against it.
+  comparison            Json
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  @@index([updatedAt])
+}
+
+/// One row per question to the assistant. The question itself is not stored:
+/// it can contain a client's finances.
+model AiCall {
+  id               String   @id @default(uuid()) @db.Uuid
+  createdAt        DateTime @default(now())
+  promptVersion    String
+  model            String
+  outcome          String
+  toolsCalled      String[]
+  modelRequests    Int
+  durationMs       Int
+  inputTokens      Int
+  outputTokens     Int
+  cacheReadTokens  Int
+  cacheWriteTokens Int
+  costUsd          Decimal  @db.Decimal(10, 6)
+
+  @@index([createdAt])
+}
