@@ -2,6 +2,11 @@
   "name": "api",
   "private": true,
   "type": "module",
+  "files": [
+    "dist",
+    "prisma",
+    "prisma.config.ts"
+  ],
   "exports": {
     "./contracts": "./src/contracts.ts"
   },
