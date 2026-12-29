@@ -1,12 +1,12 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-type Reply = { text: string } | { tool: string; input: unknown } | { status: number } | { hang: true };
+type Reply = { text: string; model?: string } | { tool: string; input: unknown } | { status: number } | { hang: true };
 
 /** Stands in for the Anthropic API over HTTP, so tests run the real SDK and cost nothing. */
 export async function startFakeAnthropic() {
   const replies: Reply[] = [];
-  const requests: { messages: { role: string; content: unknown }[] }[] = [];
+  const requests: { messages: { role: string; content: unknown }[]; fallbacks?: unknown }[] = [];
 
   const server = createServer(async (request, response) => {
     requests.push(JSON.parse(await readBody(request)));
@@ -24,7 +24,7 @@ export async function startFakeAnthropic() {
         id: 'msg_fake',
         type: 'message',
         role: 'assistant',
-        model: 'claude-opus-5-6',
+        model: ('model' in reply && reply.model) || 'claude-opus-5-6',
         content: usesTool
           ? [{ type: 'tool_use', id: `toolu_${requests.length}`, name: reply.tool, input: reply.input }]
           : [{ type: 'text', text: reply.text }],

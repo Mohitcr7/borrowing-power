@@ -37,6 +37,7 @@ describe('POST /api/assistant/questions', () => {
     expect(body.answer).toContain('$935,000');
     expect(body.calculations[0].lenders[1]).toMatchObject({ lender: 'Lender B', maxBorrowing: 926_000 });
     expect(JSON.stringify(model.requests[1]!.messages.at(-1))).toContain('tool_result');
+    expect(model.requests[0]!.fallbacks).toBeUndefined();
 
     expect(await lastCall()).toMatchObject({
       outcome: 'answered',
@@ -145,6 +146,20 @@ describe('spending', () => {
     const { body } = await calls().set('x-admin-token', ADMIN_TOKEN).expect(200);
     expect(body).toEqual({ spentTodayUsd: 0, calls: [] });
   });
+});
+
+it('names the backup model when one is set, and logs the model that answered', async () => {
+  const backup = 'backup/model:free';
+  const withBackup = await startTestApp({ ANTHROPIC_API_KEY: API_KEY, ANTHROPIC_FALLBACK_MODEL: backup });
+  model.script({ text: 'Lender rules differ.', model: backup });
+  await request(withBackup.getHttpServer())
+    .post('/api/assistant/questions')
+    .send({ inputs: CASE_2, question: 'Why?' })
+    .expect(200);
+  expect(model.requests[0]!.fallbacks).toEqual([{ model: backup }]);
+  const logged = await lastCall();
+  expect([logged.model, logged.costUsd.toNumber()]).toEqual([backup, 0]);
+  await withBackup.close();
 });
 
 it('says it is switched off when the server has no key', async () => {

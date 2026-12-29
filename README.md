@@ -11,7 +11,7 @@ A mortgage broker enters one client's details and sees what each lender would le
 | [`apps/web`](apps/web) | Next.js 16, React 19, Tailwind 4 | Vercel |
 | [`apps/api`](apps/api) | NestJS 12, Prisma 7, Anthropic SDK | Render, as a Docker image |
 | Database | PostgreSQL 18 | Neon |
-| Model behind the chat | Nvidia Nemotron 3.5 Super VL | OpenRouter, free tier |
+| Model behind the chat | Nvidia Nemotron 3.5 Super VL, with Z.ai GLM 5.3 as backup | OpenRouter, free tier |
 
 Chat answers can take 20 seconds or more, because the model is a free one. The reasons are under [Decisions and trade-offs](#decisions-and-trade-offs).
 
@@ -83,6 +83,8 @@ Free has two other costs. OpenRouter allows 50 free requests a day on an account
 
 For real use I'd pay for a model. OpenRouter accepts the same requests as the Claude API, so that means changing `ANTHROPIC_MODEL`, and `ANTHROPIC_BASE_URL` to go to Claude directly. There is no code to change, and Claude is the default. With the tokens that first question used, Claude Haiku 5.5 would cost about a tenth of a US cent, without the 50-request limit. I haven't timed it here.
 
+**One backup model.** If the first model is down or limits its traffic, OpenRouter sends the request to a second free model, Z.ai GLM 5.3, which a different company hosts. The app only names it, in `ANTHROPIC_FALLBACK_MODEL`, and the call log records which model answered. It doesn't help when a model is slow but still working, or when the day's free requests run out, because both models share that limit.
+
 **A daily spending cap.** The site is public and a paid model charges for every question, so the API adds up what the day's calls cost and stops at US$2. Each call is logged with its prompt version, tools, time, tokens and cost. The question text is not stored, because it may describe a client.
 
 **Saved scenarios keep their results.** Reopening one recalculates it. If a lender's rules have changed since, the page says what the amount was.
@@ -127,7 +129,7 @@ Written and then thrown away:
 GitHub Actions runs the checks and builds the image on every push. On `main` it then deploys the API, waits until the new commit is live, and deploys the web app.
 
 1. **Neon:** create a project in Singapore. Copy the direct connection string, the one without `-pooler`, because migrations need it.
-2. **Render:** choose New, then Blueprint, and pick this repository. It reads [`render.yaml`](render.yaml) and asks for `DATABASE_URL`, `ANTHROPIC_API_KEY` and `ADMIN_TOKEN`. For an OpenRouter model, add the two settings shown in [`.env.example`](apps/api/.env.example). Copy the deploy hook from the service's settings.
+2. **Render:** choose New, then Blueprint, and pick this repository. It reads [`render.yaml`](render.yaml) and asks for `DATABASE_URL`, `ANTHROPIC_API_KEY` and `ADMIN_TOKEN`. For an OpenRouter model, add the settings shown in [`.env.example`](apps/api/.env.example). Copy the deploy hook from the service's settings.
 3. **Vercel:** create a project with `apps/web` as its root directory, and set `API_URL` to the Render address.
 4. **GitHub:** add the secrets `RENDER_DEPLOY_HOOK_URL` and `VERCEL_TOKEN`, and the variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `API_URL` and `WEB_URL`.
 

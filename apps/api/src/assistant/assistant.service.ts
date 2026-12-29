@@ -104,6 +104,7 @@ export class AssistantService {
   ): Promise<AssistantAnswer> {
     const signal = AbortSignal.timeout(DEADLINE_MS);
     const calculations: ToolCalculation[] = [];
+    const fallback = this.config.anthropicFallbackModel;
 
     while (call.modelRequests < MAX_MODEL_REQUESTS) {
       call.modelRequests += 1;
@@ -116,10 +117,12 @@ export class AssistantService {
           system: SYSTEM_PROMPT,
           tools: CALCULATOR_TOOLS,
           messages,
+          // OpenRouter tries this model when the first is down or refuses. The SDK's types don't list the field.
+          ...(fallback && { fallbacks: [{ model: fallback }] }),
         },
         { signal },
       );
-      Object.assign(call, addUsage(call, response.usage));
+      Object.assign(call, addUsage(call, response.usage), { model: response.model });
 
       if (response.stop_reason === 'refusal') {
         call.outcome = 'refused';

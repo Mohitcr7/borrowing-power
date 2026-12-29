@@ -74,6 +74,9 @@ export function ChatPanel({ inputs }: { inputs: ClientInputs | null }) {
           <div className="space-y-2">
             <Question>{asking}</Question>
             <p className="text-muted animate-pulse text-sm">Checking with the calculator…</p>
+            <p className="text-muted animate-appear text-xs">
+              This runs on a free AI model, so an answer can take 20 seconds or more.
+            </p>
           </div>
         )}
         {failure && (
