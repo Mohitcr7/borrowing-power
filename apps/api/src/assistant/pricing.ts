@@ -39,6 +39,7 @@ export const addUsage = (total: TokenUsage, usage: Anthropic.Usage): TokenUsage 
 });
 
 export function costInUsd(model: string, usage: TokenUsage): number {
+  if (model.endsWith(':free')) return 0; // OpenRouter's free models
   const price = PRICES[model] ?? UNKNOWN_MODEL;
   return (
     (usage.inputTokens * price.input +
