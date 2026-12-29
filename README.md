@@ -9,8 +9,11 @@ A mortgage broker enters one client's details and sees what each lender would le
 | Part | Built with | Hosted on |
 | --- | --- | --- |
 | [`apps/web`](apps/web) | Next.js 16, React 19, Tailwind 4 | Vercel |
-| [`apps/api`](apps/api) | NestJS 12, Prisma 7, Claude API | Render, as a Docker image |
+| [`apps/api`](apps/api) | NestJS 12, Prisma 7, Anthropic SDK | Render, as a Docker image |
 | Database | PostgreSQL 18 | Neon |
+| Model behind the chat | Nvidia Nemotron 3.5 Super VL | OpenRouter, free tier |
+
+The model is a setting. OpenRouter accepts the same requests as the Claude API, so `ANTHROPIC_BASE_URL` and `ANTHROPIC_MODEL` switch between them without a code change. Claude is the default.
 
 ## Run it locally
 
@@ -31,8 +34,8 @@ The three lenders arrive with the migrations. To change lender rules, use the ad
 | Command | What it does |
 | --- | --- |
 | `pnpm test` | Unit tests: calculator, input rules, assistant tools, figure check, web helpers |
-| `pnpm test:e2e` | API tests against the real Postgres, with a stand-in for the Claude API |
-| `pnpm eval` | Asks the real model 12 questions and checks each answer. Needs a key and costs money |
+| `pnpm test:e2e` | API tests against the real Postgres, with a stand-in for the model |
+| `pnpm eval` | Asks the real model 12 questions and checks each answer. Needs a key, and costs money or uses up the free tier's requests |
 | `pnpm lint`, `pnpm typecheck` | Static checks |
 | `docker compose --profile image up --build` | Runs the production API image |
 
@@ -48,7 +51,7 @@ docker compose exec db createdb -U app borrowing_power_test
 browser ── /api/* ──> Next.js ──> NestJS ──> Postgres
                                     │
                                     ├── calculator: plain functions, no I/O
-                                    └── assistant ──> Claude, which calls the calculator as a tool
+                                    └── assistant ──> the model, which calls the calculator as a tool
 ```
 
 - [`calculator.ts`](apps/api/src/calculator/calculator.ts) holds every formula. The results screen, saved scenarios and the assistant all use it.
@@ -114,7 +117,7 @@ Written and then thrown away:
 GitHub Actions runs the checks and builds the image on every push. On `main` it then deploys the API, waits until the new commit is live, and deploys the web app.
 
 1. **Neon:** create a project in Singapore. Copy the direct connection string, the one without `-pooler`, because migrations need it.
-2. **Render:** choose New, then Blueprint, and pick this repository. It reads [`render.yaml`](render.yaml) and asks for `DATABASE_URL`, `ANTHROPIC_API_KEY` and `ADMIN_TOKEN`. Copy the deploy hook from the service's settings.
+2. **Render:** choose New, then Blueprint, and pick this repository. It reads [`render.yaml`](render.yaml) and asks for `DATABASE_URL`, `ANTHROPIC_API_KEY` and `ADMIN_TOKEN`. For an OpenRouter model, add the two settings shown in [`.env.example`](apps/api/.env.example). Copy the deploy hook from the service's settings.
 3. **Vercel:** create a project with `apps/web` as its root directory, and set `API_URL` to the Render address.
 4. **GitHub:** add the secrets `RENDER_DEPLOY_HOOK_URL` and `VERCEL_TOKEN`, and the variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `API_URL` and `WEB_URL`.
 
@@ -124,6 +127,7 @@ Until the secrets exist, the deploy job skips itself with a notice.
 
 - There are no accounts. Anyone with the link can see, change or delete saved scenarios, and the page warns about it. Sign-in comes first.
 - The daily cap is shared. One visitor could use it up for everyone, so it needs a limit per visitor.
+- The live chat uses a free model. OpenRouter allows 50 free requests a day on an account without credit, and each question takes at least two. When they run out, the chat says it isn't available and the calculator still works.
 - The figure check proves that a figure is real. It doesn't prove that it is beside the right lender. The evaluation set and the table under each answer cover part of that.
 - The assistant can't answer "what income would they need to borrow $1 million?". That needs a tool that searches for an input.
 - Free hosting puts the API to sleep after 15 quiet minutes. A ping is scheduled every 10 minutes, but GitHub skips most of those runs, so the first visit often has to wait. The page says so while it does. An outside uptime monitor or a paid plan would fix it.
