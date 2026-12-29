@@ -126,5 +126,5 @@ Until the secrets exist, the deploy job skips itself with a notice.
 - The daily cap is shared. One visitor could use it up for everyone, so it needs a limit per visitor.
 - The figure check proves that a figure is real. It doesn't prove that it is beside the right lender. The evaluation set and the table under each answer cover part of that.
 - The assistant can't answer "what income would they need to borrow $1 million?". That needs a tool that searches for an input.
-- Free hosting puts the API to sleep after 15 quiet minutes. A scheduled ping keeps it awake most of the time. When it does sleep, the page says so and waits.
+- Free hosting puts the API to sleep after 15 quiet minutes. A ping is scheduled every 10 minutes, but GitHub skips most of those runs, so the first visit often has to wait. The page says so while it does. An outside uptime monitor or a paid plan would fix it.
 - Scenarios aren't paged. The list is fine for a demo, not for a busy office.
