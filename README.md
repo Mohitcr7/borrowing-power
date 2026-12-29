@@ -13,7 +13,7 @@ A mortgage broker enters one client's details and sees what each lender would le
 | Database | PostgreSQL 18 | Neon |
 | Model behind the chat | Nvidia Nemotron 3.5 Super VL | OpenRouter, free tier |
 
-The model is a setting. OpenRouter accepts the same requests as the Claude API, so `ANTHROPIC_BASE_URL` and `ANTHROPIC_MODEL` switch between them without a code change. Claude is the default.
+Chat answers can take 20 seconds or more, because the model is a free one. The reasons are under [Decisions and trade-offs](#decisions-and-trade-offs).
 
 ## Run it locally
 
@@ -73,7 +73,17 @@ browser ── /api/* ──> Next.js ──> NestJS ──> Postgres
 
 **When the model fails.** Each question has 45 seconds in total. A timeout, an outage or a used-up daily budget gives a plain message in the panel, and nothing else on the page depends on it. The key is only read by the API, and failure logs hold an error type, status and request id, never the message.
 
-**A daily spending cap.** The site is public and every question costs money, so the API adds up what the day's calls cost and stops at US$2. Each call is logged with its prompt version, tools, time, tokens and cost. The question text is not stored, because it may describe a client.
+**A free model, paid for in waiting time.** This is a take-home project and I chose not to spend money on it, so the chat runs on a free model, Nvidia Nemotron 3.5 Super VL through OpenRouter. The cost is speed. The first question timed on the live site took 19 seconds.
+
+Nearly all of that is spent waiting for the model. A question needs at least two model requests, one after the other: the first picks the calculation and the second explains the result. The calculator's own part takes about 2 milliseconds. Another tool call or a correction adds another request.
+
+Only the chat waits. Results, saved scenarios and lenders never call the model. One model request gets 25 seconds and a whole question gets 45, and then the panel says it took too long and offers a retry.
+
+Free has two other costs. OpenRouter allows 50 free requests a day on an account that has bought no credit, which is 25 questions at most, shared by every visitor. I also have no agreement with the provider about what it does with the data, so real client details shouldn't go through it.
+
+For real use I'd pay for a model. OpenRouter accepts the same requests as the Claude API, so that means changing `ANTHROPIC_MODEL`, and `ANTHROPIC_BASE_URL` to go to Claude directly. There is no code to change, and Claude is the default. With the tokens that first question used, Claude Haiku 5.5 would cost about a tenth of a US cent, without the 50-request limit. I haven't timed it here.
+
+**A daily spending cap.** The site is public and a paid model charges for every question, so the API adds up what the day's calls cost and stops at US$2. Each call is logged with its prompt version, tools, time, tokens and cost. The question text is not stored, because it may describe a client.
 
 **Saved scenarios keep their results.** Reopening one recalculates it. If a lender's rules have changed since, the page says what the amount was.
 
@@ -127,7 +137,7 @@ Until the secrets exist, the deploy job skips itself with a notice.
 
 - There are no accounts. Anyone with the link can see, change or delete saved scenarios, and the page warns about it. Sign-in comes first.
 - The daily cap is shared. One visitor could use it up for everyone, so it needs a limit per visitor.
-- The live chat uses a free model. OpenRouter allows 50 free requests a day on an account without credit, and each question takes at least two. When they run out, the chat says it isn't available and the calculator still works.
+- The free model is slow and stops after 25 questions a day at most. The chat then says it isn't available, and the calculator still works. A paid model removes the daily limit and should be faster.
 - The figure check proves that a figure is real. It doesn't prove that it is beside the right lender. The evaluation set and the table under each answer cover part of that.
 - The assistant can't answer "what income would they need to borrow $1 million?". That needs a tool that searches for an input.
 - Free hosting puts the API to sleep after 15 quiet minutes. A ping is scheduled every 10 minutes, but GitHub skips most of those runs, so the first visit often has to wait. The page says so while it does. An outside uptime monitor or a paid plan would fix it.
