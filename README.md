@@ -73,7 +73,7 @@ browser ── /api/* ──> Next.js ──> NestJS ──> Postgres
 
 **When the model fails.** Each question has 45 seconds in total. A timeout, an outage or a used-up daily budget gives a plain message in the panel, and nothing else on the page depends on it. The key is only read by the API, and failure logs hold an error type, status and request id, never the message.
 
-**A free model, paid for in waiting time.** This is a take-home project and I chose not to spend money on it, so the chat runs on a free model, Nvidia Nemotron 3.5 Super VL through OpenRouter. The cost is speed. The first question timed on the live site took 19 seconds.
+**A free model, paid for in waiting time.** This is a take-home project and I chose not to spend money on it, so the chat runs on a free model, Nvidia Nemotron 3.5 Super VL through OpenRouter. The cost is speed. The 12 questions in the evaluation set took 3 to 23 seconds each on the live site, and a typical one took 17.
 
 Nearly all of that is spent waiting for the model. A question needs at least two model requests, one after the other: the first picks the calculation and the second explains the result. The calculator's own part takes about 2 milliseconds. Another tool call or a correction adds another request.
 
@@ -81,7 +81,7 @@ Only the chat waits. Results, saved scenarios and lenders never call the model. 
 
 Free has two other costs. OpenRouter allows 50 free requests a day on an account that has bought no credit, which is 25 questions at most, shared by every visitor. I also have no agreement with the provider about what it does with the data, so real client details shouldn't go through it.
 
-For real use I'd pay for a model. OpenRouter accepts the same requests as the Claude API, so that means changing `ANTHROPIC_MODEL`, and `ANTHROPIC_BASE_URL` to go to Claude directly. There is no code to change, and Claude is the default. With the tokens that first question used, Claude Haiku 5.5 would cost about a tenth of a US cent, without the 50-request limit. I haven't timed it here.
+For real use I'd pay for a model. OpenRouter accepts the same requests as the Claude API, so that means changing `ANTHROPIC_MODEL`, and `ANTHROPIC_BASE_URL` to go to Claude directly. There is no code to change, and Claude is the default. With the tokens those questions used, Claude Haiku 5.5 would cost about a tenth of a US cent a question, without the 50-request limit. I haven't timed it here.
 
 **One backup model.** If the first model is down or limits its traffic, OpenRouter sends the request to a second free model, Z.ai GLM 5.3, which a different company hosts. The app only names it, in `ANTHROPIC_FALLBACK_MODEL`, and the call log records which model answered. It doesn't help when a model is slow but still working, or when the day's free requests run out, because both models share that limit.
 
@@ -108,6 +108,7 @@ Claude Code wrote the code, the tests and this README, working from the brief.
 Checks that didn't rely on it getting things right the first time:
 
 - A separate Python script, written from the brief's formulas, gave the same nine results as the calculator. It also produced the expected amounts in the assistant's evaluation set.
+- The 12 evaluation questions were asked on the live site with the free model. It got 11 right, and every figure was correct.
 - The web app was used in a real browser at phone, tablet and desktop widths, with ordinary, extreme and invalid clients.
 - The production image was started and queried, including after a database restart.
 
@@ -117,6 +118,7 @@ What that found, and what changed:
 - Clicking Save straight after typing did nothing, because tidying "12800" into "12,800" disabled the button for a moment.
 - Lender ids were in the tool output. The figure check read the digits in them as amounts the model could quote, so the ids are gone.
 - On a phone, the table was wider than the screen.
+- The question the live model missed was about a rate rise. It said it couldn't test one, but not that rates can be edited on the Lenders page. The prompt now tells it to say so, and it passed both times it was asked again.
 
 Written and then thrown away:
 
