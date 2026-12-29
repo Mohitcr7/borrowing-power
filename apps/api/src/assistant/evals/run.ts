@@ -28,17 +28,17 @@ const log = {
 } as unknown as AiCallLog;
 const assistant = new AssistantService(config, lenders, log);
 
-const outcomes = await Promise.all(
-  EVAL_QUESTIONS.map(async (expected) => {
-    try {
-      const { inputs, question, history = [] } = expected;
-      const response = await assistant.ask({ inputs, question, history });
-      return { expected, answer: response.answer, problems: findProblems(expected, response) };
-    } catch (error) {
-      return { expected, answer: '', problems: [error instanceof Error ? error.message : 'failed'] };
-    }
-  }),
-);
+// One at a time, because OpenRouter's free models allow 20 requests a minute.
+const outcomes = [];
+for (const expected of EVAL_QUESTIONS) {
+  try {
+    const { inputs, question, history = [] } = expected;
+    const response = await assistant.ask({ inputs, question, history });
+    outcomes.push({ expected, answer: response.answer, problems: findProblems(expected, response) });
+  } catch (error) {
+    outcomes.push({ expected, answer: '', problems: [error instanceof Error ? error.message : 'failed'] });
+  }
+}
 
 for (const { expected, answer, problems } of outcomes) {
   console.log(`\n${problems.length ? 'WRONG' : 'right'}  ${expected.question}\n       ${answer}`);
