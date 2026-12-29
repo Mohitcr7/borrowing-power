@@ -2,6 +2,8 @@
 
 A mortgage broker enters one client's details and sees what each lender would lend, why the amounts differ, and what would change them. A chat panel beside the results answers questions about the scenario. It explains the calculator's figures and can test a change, and it never does the maths itself.
 
+**Live:** https://borrowing-power-pi.vercel.app. If the API has gone to sleep, the first load can take about a minute, and the page says so while it waits.
+
 ![The calculator with three lenders compared and the chat panel beside them](docs/screenshot.png)
 
 | Part | Built with | Hosted on |
